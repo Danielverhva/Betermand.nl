@@ -156,3 +156,13 @@ textarea{min-height:130px;resize:vertical}
 .foot a{display:block;text-decoration:none;padding:.15rem 0}.foot a:hover{text-decoration:underline}
 .foot p{font-size:.95rem}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* juridisch */
+.jurnav{background:var(--bg);border-bottom:1px solid var(--line)}
+.jurnav .wrap{display:flex;flex-wrap:wrap;gap:.3rem 1.3rem;padding-block:.7rem;font-size:.95rem}
+.jurnav span{font:600 .75rem var(--tekst);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);align-self:center}
+.jurnav a{text-decoration:none;border-bottom:2px solid transparent}.jurnav a:hover,.jurnav a[aria-current]{border-color:var(--acc);font-weight:600}
+.prijs small{font:400 .75rem var(--tekst);color:var(--mute)}
+.foot .rij+.rij{margin-top:2rem;padding-top:1.2rem;border-top:1px solid rgba(255,255,255,.15);display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem 2rem}
+.foot .klein{font-size:.85rem;color:#9fb8bb;margin:0;max-width:none}
+.foot a.herroep{margin-top:.5rem;color:var(--acc);font-weight:600}
