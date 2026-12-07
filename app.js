@@ -273,10 +273,13 @@ PAGINAS.herroepen = (a,q) => kop([HOME,['Juridisch','#/sitemap'],['Overeenkomst 
     <p class="fout" id="fout" role="alert"></p><button class="btn" type="submit">Overeenkomst herroepen</button></form>
     <p class="meta" style="margin-top:1.5rem">Na deze stap vragen we je nog om te bevestigen. Je krijgt daarna een bevestiging met datum en tijd. Zie ook onze <a href="#/voorwaarden">algemene voorwaarden</a>.</p></div>`;
 
+PAGINAS.fout = () => kop([HOME,['Pagina niet gevonden']],'Fout 404','Deze pagina bestaat niet','Misschien is het adres veranderd. Kies hieronder een onderwerp of ga naar de sitemap.')
+  + `<div class="wrap" style="padding-block:2rem"><div class="actions"><a class="btn" href="#/">Naar de homepage</a><a class="btn ghost" href="#/sitemap" style="color:var(--head)">Sitemap</a></div></div>`;
+
 /* ---------- router ---------- */
 function router(){
   const [pad,qs=''] = location.hash.replace(/^#\/?/,'').split('?'), [naam,arg] = pad.split('/');
-  const html = (PAGINAS[naam]||PAGINAS[''])(arg,new URLSearchParams(qs));
+  const html = (PAGINAS[naam]||(naam===''?PAGINAS['']:PAGINAS.fout))(arg,new URLSearchParams(qs));
   if(html==='') return;
   $('#app').innerHTML = html;
   document.querySelectorAll('.top nav a').forEach(a=>a.classList.toggle('on',a.dataset.nav.split(',').includes(naam)));
