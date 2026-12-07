@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Betermand.nl – Kattenmanden van oude kussens en meubels</title>
+<meta name="description" content="Nieuw Amsterdams bedrijf dat unieke kattenmanden maakt van tweedehands kussens en meubelstoffen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#app">Naar de inhoud</a>
+<header class="top">
+  <div class="bar">
+    <a class="logo" href="#/" aria-label="betermand.nl – naar de homepage">
+      <svg viewBox="0 0 220 180" role="img" aria-label="Kat opgekruld in een mand">
+        <ellipse cx="110" cy="128" rx="100" ry="34" class="fi"/>
+        <ellipse cx="110" cy="122" rx="84" ry="25" fill="#2B7A7E"/>
+        <path d="M52 120 Q36 146 84 146" class="sa" stroke-width="13" stroke-linecap="round" fill="none"/>
+        <ellipse cx="108" cy="104" rx="62" ry="38" class="fa"/><circle cx="150" cy="96" r="27" class="fa"/>
+        <polygon points="131,80 135,52 155,72" class="fa"/><polygon points="148,70 168,52 173,82" class="fa"/>
+        <path d="M139 97 q6 5 12 0" class="si" stroke-width="3" stroke-linecap="round" fill="none"/>
+        <path d="M158 97 q6 5 12 0" class="si" stroke-width="3" stroke-linecap="round" fill="none"/>
+        <polygon points="151,105 159,105 155,110" class="fi"/>
+        <path d="M12 124 Q110 204 208 124 Q202 158 110 170 Q18 158 12 124Z" class="fi"/>
+        <path d="M30 140 Q110 186 190 140" stroke="#2B7A7E" stroke-width="3" stroke-linecap="round" fill="none"/>
+      </svg>
+      <span class="woord">beter<em>mand</em><small>.nl</small></span>
+    </a>
+    <form id="zoek" role="search"><input type="search" name="q" placeholder="Zoek een mand, stof of kleur" aria-label="Zoek een mand" autocomplete="off"><button class="btn small" type="submit">Zoek</button></form>
+    <nav class="util" aria-label="Account en winkelmand">
+      <a href="#/login" data-nav="login,profiel" id="navUser">Inloggen</a>
+      <a href="#/mand" data-nav="mand" class="cartlink">Mand <b id="cartCount">0</b></a>
+    </nav>
+  </div>
+  <nav class="main" aria-label="Hoofdmenu"><div class="rij">
+    <a href="#/producten" data-nav="producten,product">Manden</a>
+    <a href="#/werkt" data-nav="werkt">Zo werkt het</a>
+    <a href="#/about" data-nav="about">Over ons</a>
+    <a href="#/contact" data-nav="contact">Contact</a>
+  </div></nav>
+</header>
+<main id="app" tabindex="-1"></main>
+<footer class="foot"><div class="rij">
+  <div><strong>betermand.nl</strong><p>Een nieuw bedrijf uit Amsterdam.<br>Elke mand is een tweede leven.</p><p>hallo@betermand.nl<br>Postbus 12, 1011 AA Amsterdam</p></div>
+  <nav aria-label="Winkelen"><h2>Winkelen</h2><a href="#/producten">Alle manden</a><a href="#/mand">Winkelmand</a><a href="#/werkt">Zo werkt het</a></nav>
+  <nav aria-label="Over Betermand"><h2>Betermand</h2><a href="#/about">Over ons</a><a href="#/about" data-goto="team">Het team</a><a href="#/contact">Contact</a></nav>
+  <nav aria-label="Mijn account"><h2>Mijn account</h2><a href="#/login">Inloggen</a><a href="#/login?registreren">Account maken</a><a href="#/profiel">Mijn bestellingen</a><a href="#/sitemap">Sitemap</a></nav>
+</div></footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
