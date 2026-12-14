@@ -29,17 +29,19 @@
       </svg>
       <span class="woord">beter<em>mand</em><small>.nl</small></span>
     </a>
-    <form id="zoek" role="search"><input type="search" name="q" placeholder="Zoek een mand, stof of kleur" aria-label="Zoek een mand" autocomplete="off"><button class="btn small" type="submit">Zoek</button></form>
+    <button class="menuknop" id="menuKnop" data-menu aria-expanded="false" aria-controls="menu">Menu</button>
+    <form id="zoek" role="search"><input type="search" name="q" maxlength="60" placeholder="Zoek een mand, stof of kleur" aria-label="Zoek een mand" autocomplete="off"><button class="btn small" type="submit">Zoek</button></form>
     <nav class="util" aria-label="Account en winkelmand">
       <a href="#/login" data-nav="login,profiel" id="navUser">Inloggen</a>
       <a href="#/mand" data-nav="mand" class="cartlink">Mand <b id="cartCount">0</b></a>
     </nav>
   </div>
-  <nav class="main" aria-label="Hoofdmenu"><div class="rij">
+  <nav class="main" id="menu" aria-label="Hoofdmenu"><div class="rij">
     <a href="#/producten" data-nav="producten,product">Manden</a>
     <a href="#/werkt" data-nav="werkt">Zo werkt het</a>
     <a href="#/about" data-nav="about">Over ons</a>
     <a href="#/contact" data-nav="contact">Contact</a>
+    <a href="#/login" data-nav="login,profiel" id="navUser2" class="mob">Inloggen</a>
   </div></nav>
 </header>
 <main id="app" tabindex="-1"></main>

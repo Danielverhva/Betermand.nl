@@ -1,17 +1,10 @@
 'use strict';
-/* Betermand.nl – webshop van een startend bedrijf. Demo zonder server:
-   accounts, mand, bestellingen en voorraad staan in localStorage. */
+/* Betermand.nl – frontend. Accounts, voorraad, prijzen en bestellingen komen van de server (server.js)
+   en alle regels worden daar afgedwongen. Hier staat alleen de winkelmand (localStorage). Geen sleutels in dit bestand. */
 
 const STOFFEN = {fluweel:'Fluweel',tweed:'Tweed',denim:'Denim',rib:'Ribfluweel',leer:'Leer',wol:'Wol'};
 const MATEN = {S:{naam:'Klein',afm:'45 cm',kat:'kat tot 3,5 kg'},M:{naam:'Middel',afm:'55 cm',kat:'kat van 3,5 tot 5 kg'},L:{naam:'Groot',afm:'70 cm',kat:'kat vanaf 5 kg of twee katten'}};
-const PRODUCTEN = [
-  {id:1,naam:'Fluwelen Fien',stof:'fluweel',maat:'M',prijs:54,kg:1.8,uren:3,voorraad:3,bron:'Roze bankkussen uit 1974',tekst:'Superzacht en rond. Voor katten die de hele dag in een wolk willen liggen.'},
-  {id:2,naam:'Tweed Tom',stof:'tweed',maat:'L',prijs:62,kg:3.2,uren:4,voorraad:2,bron:'Clubfauteuil uit Utrecht',tekst:'Stevige rand en een dikke vulling. Voor katten die graag tegen iets aan leunen.'},
-  {id:3,naam:'Denim Dolly',stof:'denim',maat:'S',prijs:39,kg:1.5,uren:2.5,voorraad:4,bron:'Zitzak en oude spijkerbroeken',tekst:'Stoer en goed wasbaar, met zakjes om speeltjes in te verstoppen.'},
-  {id:4,naam:'Rib Rik',stof:'rib',maat:'M',prijs:45,kg:2,uren:3,voorraad:3,bron:'Mosterdgele ribfluwelen bankhoes',tekst:'Warme kleur en grof geribbeld. Kattenpoten kneden er heerlijk op.'},
-  {id:5,naam:'Leren Lou',stof:'leer',maat:'L',prijs:79,kg:4,uren:5,voorraad:1,bron:'Leren eetkamerstoel',tekst:'Gaat jaren mee, veegt schoon af en krijgt met de tijd een mooie glans.'},
-  {id:6,naam:'Wollige Wies',stof:'wol',maat:'M',prijs:48,kg:2.2,uren:3,voorraad:2,bron:'Wollen plaid en twee sierkussens',tekst:'Dikke, warme mand voor koudegevoelige katten en koude winteravonden.'}
-];
+let PRODUCTEN = [];   // komt uit /api/producten
 
 /* Verplichte bedrijfsinformatie (ACM/KvK): vul hier jouw echte gegevens in. */
 const BEDRIJF = {naam:'Betermand [rechtsvorm]',kvk:'[KvK-nummer]',btw:'[btw-nummer]',adres:'[straat en huisnummer], [postcode] Amsterdam',tel:'[telefoonnummer]',mail:'hallo@betermand.nl'};
@@ -22,19 +15,27 @@ const eur = n => new Intl.NumberFormat('nl-NL',{style:'currency',currency:'EUR'}
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const load = (k,d) => { try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch{ return d; } };
 const save = (k,v) => { try{ localStorage.setItem(k,JSON.stringify(v)); }catch{} };
-const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const vind = id => PRODUCTEN.find(p=>p.id===id);
 
-let mand = load('bm_mand',{}), gebruikers = load('bm_users',[]), sessie = load('bm_sessie',null), verkocht = load('bm_verkocht',{});
-const huidige = () => gebruikers.find(u=>u.email===sessie) || null;
-const rest = p => p.voorraad-(verkocht[p.id]||0);
+let mand = load('bm_mand',{}), gebruiker = null;
+const huidige = () => gebruiker;
+const MAX_REGEL = 5, MAX_TOTAAL = 10;          // max. per mand-model en per bestelling
+const rest = p => Math.max(0, +p.voorraad||0);   // voorraad komt nooit onder 0
+const maxVoor = p => Math.min(rest(p), MAX_REGEL);
+const aantal = () => Object.values(mand).reduce((a,b)=>a+b,0);
+/* Mand uit opslag opschonen: alleen bestaande producten, hele getallen, binnen de limieten */
+function schoonMand(){ const s={}; let tot=0;
+  Object.entries(mand&&typeof mand==='object'?mand:{}).forEach(([id,n])=>{
+    const p=vind(+id); n=Math.floor(+n); if(!p||!(n>0)) return;
+    n=Math.min(n,maxVoor(p),MAX_TOTAAL-tot); if(n>0){ s[p.id]=n; tot+=n; } });
+  mand=s; save('bm_mand',mand); }
 const F = {q:'',stof:'',maat:'',sort:'naam'};
 let anker = null;
 
 function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('show'),2800); }
 function updateKop(){
-  $('#cartCount').textContent = Object.values(mand).reduce((a,b)=>a+b,0);
-  const u=huidige(), a=$('#navUser'); a.textContent = u ? 'Hallo, '+u.naam.split(' ')[0] : 'Inloggen'; a.href = u ? '#/profiel' : '#/login';
+  $('#cartCount').textContent = aantal();
+  const u=huidige(); ['#navUser','#navUser2'].forEach(s=>{ const a=$(s); a.textContent = u ? 'Hallo, '+u.naam.split(' ')[0] : 'Inloggen'; a.href = u ? '#/profiel' : '#/login'; });
 }
 
 /* ---------- bouwstenen: elke pagina gebruikt dezelfde sjabloon ---------- */
@@ -149,9 +150,9 @@ const PAGINAS = {
   contact: (a,q) => { const o=q.get('onderwerp')||''; return kop([HOME,['Contact']],'Bereikbaar','Contact','Een vraag over een mand of een bestelling, of heb je meubels over? Kies je onderwerp, dan komt je bericht bij de juiste persoon terecht.',[['bericht','Bericht'],['vragen','Veelgestelde vragen']])
     + blok('01','bericht','Bericht',`<div class="two" style="align-items:start"><form id="contactForm" novalidate>
         <label>Waar gaat het over?<select name="onderwerp">${[['bestelling','Een mand of bestelling'],['meubels','Ik heb meubels of kussens over'],['samen','Samenwerking'],['anders','Iets anders']].map(([k,v])=>`<option value="${k}" ${o===k?'selected':''}>${v}</option>`).join('')}</select></label>
-        <label>Naam <input name="naam" required autocomplete="name"></label>
-        <label>E-mailadres <input name="email" type="email" required autocomplete="email"></label>
-        <label>Bericht <textarea name="bericht" required></textarea></label>
+        <label>Naam <input name="naam" required maxlength="80" autocomplete="name"></label>
+        <label>E-mailadres <input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+        <label>Bericht <textarea name="bericht" required maxlength="2000"></textarea></label>
         <p class="fout" id="fout" role="alert"></p><button class="btn" type="submit">Versturen</button></form>
       <div><p><strong>E-mail</strong><br>${BEDRIJF.mail}</p><p><strong>Telefoon</strong><br>${BEDRIJF.tel}</p><p><strong>Atelier</strong><br>${BEDRIJF.adres}<br>Open op afspraak</p><p><strong>Reactietijd</strong><br>Binnen twee werkdagen.</p></div></div>`)
     + blok('02','vragen','Veelgestelde vragen',`
@@ -166,10 +167,10 @@ const PAGINAS = {
     const k = kop([HOME,['Winkelmand']],'Bestellen','Winkelmand','');
     if(!regels.length) return k+`<div class="wrap" style="padding-block:2rem"><div class="leeg"><h3>Je mand is nog leeg</h3><p>Kies een mand die bij je kat past.</p><a class="btn" href="#/producten">Naar de manden</a></div></div>`;
     const totaal = regels.reduce((s,r)=>s+r.p.prijs*r.n,0);
-    return k+`<div class="wrap" style="padding-block:2rem"><div class="tablewrap"><table><thead><tr><th>Mand</th><th>Prijs</th><th>Aantal</th><th>Subtotaal</th><th></th></tr></thead><tbody>
-      ${regels.map(r=>`<tr><td><a href="#/product/${r.p.id}"><strong>${r.p.naam}</strong></a></td><td>${eur(r.p.prijs)}</td>
-      <td><span class="qty"><button data-qty="${r.p.id}" data-d="-1" aria-label="Minder">−</button>${r.n}<button data-qty="${r.p.id}" data-d="1" aria-label="Meer" ${r.n>=rest(r.p)?'disabled':''}>+</button></span></td>
-      <td>${eur(r.p.prijs*r.n)}</td><td><button class="link" data-del="${r.p.id}">Verwijderen</button></td></tr>`).join('')}</tbody></table></div>
+    return k+`<div class="wrap" style="padding-block:2rem"><div class="tablewrap"><table class="cart"><thead><tr><th>Mand</th><th>Prijs</th><th>Aantal</th><th>Subtotaal</th><th></th></tr></thead><tbody>
+      ${regels.map(r=>`<tr><td><a href="#/product/${r.p.id}"><strong>${r.p.naam}</strong></a></td><td data-label="Prijs">${eur(r.p.prijs)}</td>
+      <td data-label="Aantal"><span class="qty"><button data-qty="${r.p.id}" data-d="-1" aria-label="Minder">−</button>${r.n}<button data-qty="${r.p.id}" data-d="1" aria-label="Meer" ${r.n>=maxVoor(r.p)||aantal()>=MAX_TOTAAL?'disabled':''}>+</button></span></td>
+      <td data-label="Subtotaal">${eur(r.p.prijs*r.n)}</td><td><button class="link" data-del="${r.p.id}">Verwijderen</button></td></tr>`).join('')}</tbody></table></div>
       <div class="totaal"><span>Incl. btw en gratis verzending · 14 dagen bedenktijd</span><span>Totaal <strong>${eur(totaal)}</strong></span></div>
       <div class="totaal"><label style="display:flex;gap:.6rem;align-items:center;font-weight:400"><input type="checkbox" id="akkoord" style="width:1.2rem;height:1.2rem"> <span>Ik ga akkoord met de <a href="#/voorwaarden">algemene voorwaarden</a> en heb de <a href="#/privacy">privacyverklaring</a> gelezen.</span></label><button class="btn" data-checkout>Bestelling met betalingsverplichting</button></div></div>`;
   },
@@ -179,20 +180,21 @@ const PAGINAS = {
     const reg=q.has('registreren');
     return kop([HOME,['Account']],'Mijn account',reg?'Account maken':'Inloggen','Met een account zie je je bestellingen en reken je sneller af.')
     + `<div class="wrap" style="padding-block:2rem"><div class="tabs"><a class="btn small ${reg?'':'on'}" href="#/login">Inloggen</a><a class="btn small ${reg?'on':''}" href="#/login?registreren">Account maken</a></div>
-      <form id="${reg?'regForm':'loginForm'}" novalidate>${reg?'<label>Naam <input name="naam" required autocomplete="name"></label>':''}
-      <label>E-mailadres <input name="email" type="email" required autocomplete="email"></label>
-      <label>Wachtwoord <input name="pw" type="password" required minlength="6" autocomplete="${reg?'new-password':'current-password'}"></label>
+      <form id="${reg?'regForm':'loginForm'}" novalidate>${reg?'<label>Naam <input name="naam" required maxlength="80" autocomplete="name"></label>':''}
+      <label>E-mailadres <input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+      <label>Wachtwoord <input name="pw" type="password" required minlength="8" maxlength="72" autocomplete="${reg?'new-password':'current-password'}"></label>
       <p class="fout" id="fout" role="alert"></p><button class="btn" type="submit">${reg?'Account maken':'Inloggen'}</button></form></div>`;
   },
 
   profiel: () => {
     const u=huidige(); if(!u){ location.hash='#/login'; return ''; }
     return kop([HOME,['Mijn account']],'Mijn account','Hallo, '+esc(u.naam.split(' ')[0]),'')
-    + blok('01','gegevens','Mijn gegevens',`<form id="profForm" novalidate><label>Naam <input name="naam" value="${esc(u.naam)}" required></label>
+    + blok('01','gegevens','Mijn gegevens',`<form id="profForm" novalidate><label>Naam <input name="naam" value="${esc(u.naam)}" required maxlength="80"></label>
       <label>E-mailadres <input value="${esc(u.email)}" disabled></label>
-      <label>Bezorgadres <input name="adres" value="${esc(u.adres||'')}" placeholder="Straat, huisnummer, postcode, plaats" autocomplete="street-address"></label><p class="fout" id="fout" role="alert"></p>
-      <div class="actions"><button class="btn" type="submit">Opslaan</button><button class="btn ghost" type="button" data-logout>Uitloggen</button></div></form>`)
-    + blok('02','bestellingen','Mijn bestellingen',u.bestellingen.length?u.bestellingen.slice().reverse().map(b=>`<div class="bestelling"><strong>Bestelling ${b.nr}</strong> · ${b.datum}<br>${b.regels.map(r=>`${r.n}× ${esc(r.naam)}`).join(', ')}<br><strong>${eur(b.totaal)}</strong> · <a href="#/herroepen?nr=${b.nr}">Overeenkomst herroepen</a></div>`).join(''):'<div class="leeg"><p>Je hebt nog niets besteld.</p><a class="btn small" href="#/producten">Naar de manden</a></div>','band');
+      <label>Bezorgadres <input name="adres" maxlength="200" value="${esc(u.adres||'')}" placeholder="Straat, huisnummer, postcode, plaats" autocomplete="street-address"></label><p class="fout" id="fout" role="alert"></p>
+      <div class="actions"><button class="btn" type="submit">Opslaan</button><button class="btn ghost" type="button" data-logout>Uitloggen</button></div></form>
+      <div id="delbox" style="margin-top:2rem"><button class="link" data-delacc>Account verwijderen</button></div>`)
+    + blok('02','bestellingen','Mijn bestellingen','<div id="bestellijst"><p>Laden…</p></div>','band');
   },
 
   sitemap: () => kop([HOME,['Sitemap']],'Overzicht','Sitemap','Alle pagina’s van betermand.nl, per onderwerp.')
@@ -243,8 +245,7 @@ const JUR = {
   ['In het kort',P('Betermand.nl plaatst alleen functionele cookies of vergelijkbare opslag in je browser, zodat de webshop werkt: je winkelmand onthouden en je ingelogd houden. Daarvoor is volgens de Telecommunicatiewet geen toestemming nodig, maar we vertellen je er wel over. Wij gebruiken geen tracking- of advertentiecookies en geen statistieken die je kunnen volgen.')],
   ['Wat we opslaan',`<div class="tablewrap"><table><thead><tr><th>Naam</th><th>Doel</th><th>Bewaartermijn</th></tr></thead><tbody>
     <tr><td>bm_mand</td><td>Onthoudt wat in je winkelmand zit</td><td>Tot je bestelt of de opslag wist</td></tr>
-    <tr><td>bm_sessie</td><td>Houdt je ingelogd</td><td>Tot je uitlogt</td></tr>
-    <tr><td>bm_users, bm_verkocht, bm_herroepingen</td><td>Accounts, voorraad en herroepingen in deze demo-versie van de site</td><td>Tot je de opslag wist</td></tr></tbody></table></div>`],
+    <tr><td>bm_sessie (cookie)</td><td>Houdt je ingelogd. Scripts op de pagina kunnen dit cookie niet lezen</td><td>Maximaal 7 dagen of tot je uitlogt</td></tr></tbody></table></div>`],
   ['Externe lettertypen',P('Voor de lettertypen laden we bestanden van Google Fonts. Daarbij ontvangt Google je IP-adres. Meer daarover staat in <a href="#/privacy">de privacyverklaring</a>.')],
   ['Beheren en wissen',P('Je kunt cookies en opslag op elk moment verwijderen in de instellingen van je browser. Daarna is je winkelmand leeg en moet je opnieuw inloggen.')],
   ['Als dit verandert',P('Gaan we later statistieken of marketing gebruiken die toestemming vragen, dan zetten we eerst een cookiebanner neer waarin weigeren net zo makkelijk is als accepteren, en plaatsen we pas daarna die cookies.')]]},
@@ -255,6 +256,7 @@ const JUR = {
     <tr><td>Account en bestellingen</td><td>Naam, e-mailadres, bezorgadres, bestelling</td><td>Uitvoering van de overeenkomst</td><td>Account tot je het opheft. Factuurgegevens 7 jaar (fiscale bewaarplicht)</td></tr>
     <tr><td>Herroepen</td><td>Naam, e-mailadres, bestelnummer</td><td>Wettelijke verplichting en overeenkomst</td><td>7 jaar, samen met de administratie</td></tr>
     <tr><td>Vragen en meubelaanbod</td><td>Naam, e-mailadres, bericht</td><td>Je verzoek, ons gerechtvaardigd belang</td><td>Maximaal 12 maanden</td></tr></tbody></table></div>`],
+  ['Alleen wat nodig is',P('We vragen alleen gegevens die we nodig hebben om je bestelling te leveren en je te helpen. Je bezorgadres vragen we pas als je gaat bestellen. We gebruiken geen tracking en vragen niets wat we niet gebruiken. Je kunt je account altijd zelf verwijderen in je profiel.')],
   ['Met wie we delen',P('We delen gegevens alleen als dat nodig is voor je bestelling: met onze betaalprovider [naam], bezorger [naam] en hostingpartij [naam]. Met hen hebben we afspraken over de bescherming van je gegevens. We verkopen je gegevens niet.','Lettertypen laden we van Google Fonts; Google ontvangt daarbij je IP-adres.')],
   ['Beveiliging',P('Wachtwoorden slaan we niet leesbaar op, maar versleuteld (hash). We nemen passende technische en organisatorische maatregelen om je gegevens te beschermen.')],
   ['Jouw rechten',P('Je mag je gegevens inzien, laten corrigeren of laten verwijderen. Je mag de verwerking laten beperken, er bezwaar tegen maken en je gegevens laten overdragen. Mail ons, dan reageren we binnen één maand. Ben je het niet eens met hoe wij omgaan met je gegevens, dan kun je een klacht indienen bij de Autoriteit Persoonsgegevens.')],
@@ -267,62 +269,98 @@ Object.entries(JUR).forEach(([k,j])=>{
 let H = null;
 PAGINAS.herroepen = (a,q) => kop([HOME,['Juridisch','#/sitemap'],['Overeenkomst herroepen']],'Herroepingsrecht','Overeenkomst herroepen','Binnen 14 dagen na ontvangst mag je je bestelling herroepen, zonder reden en zonder account.')
   + jurnav('herroepen')
-  + `<div class="wrap" style="padding-block:2.5rem"><form id="herroepForm" novalidate><label>Je naam <input name="naam" required autocomplete="name"></label>
-    <label>E-mailadres <input name="email" type="email" required autocomplete="email"></label>
-    <label>Bestelnummer <input name="nr" value="${esc(q.get('nr')||'')}" placeholder="BM-123456" required></label>
+  + `<div class="wrap" style="padding-block:2.5rem"><form id="herroepForm" novalidate><label>Je naam <input name="naam" required maxlength="80" autocomplete="name"></label>
+    <label>E-mailadres <input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+    <label>Bestelnummer <input name="nr" value="${esc(q.get('nr')||'')}" placeholder="BM-123456" maxlength="9" required></label>
     <p class="fout" id="fout" role="alert"></p><button class="btn" type="submit">Overeenkomst herroepen</button></form>
     <p class="meta" style="margin-top:1.5rem">Na deze stap vragen we je nog om te bevestigen. Je krijgt daarna een bevestiging met datum en tijd. Zie ook onze <a href="#/voorwaarden">algemene voorwaarden</a>.</p></div>`;
 
 PAGINAS.fout = () => kop([HOME,['Pagina niet gevonden']],'Fout 404','Deze pagina bestaat niet','Misschien is het adres veranderd. Kies hieronder een onderwerp of ga naar de sitemap.')
   + `<div class="wrap" style="padding-block:2rem"><div class="actions"><a class="btn" href="#/">Naar de homepage</a><a class="btn ghost" href="#/sitemap" style="color:var(--head)">Sitemap</a></div></div>`;
 
+/* ---------- server ---------- */
+async function api(pad,methode='GET',body){
+  try{
+    const o={method:methode,credentials:'same-origin',headers:{}};
+    if(methode!=='GET'){ o.headers['Content-Type']='application/json'; o.body=JSON.stringify(body||{}); }
+    const r=await fetch('/api'+pad,o);
+    return {ok:r.ok,status:r.status,data:await r.json().catch(()=>({}))};
+  }catch{ return {ok:false,status:0,data:{fout:'Geen verbinding met de server. Probeer het later opnieuw.'}}; }
+}
+const laadProducten = async () => { const r=await api('/producten'); if(r.ok&&Array.isArray(r.data.producten)){ PRODUCTEN=r.data.producten; return true; } return false; };
+const laadGebruiker = async () => { const r=await api('/ik'); gebruiker=r.ok&&r.data.gebruiker?r.data.gebruiker:null; };
+async function laadBestellingen(){
+  if(!$('#bestellijst')) return;
+  const r=await api('/bestellingen'), lijst=r.ok?r.data.bestellingen:null, el=$('#bestellijst');
+  if(!el) return;   // pagina is intussen gewisseld
+  el.innerHTML = !lijst ? '<p>Je bestellingen konden niet worden geladen.</p>' : lijst.length
+    ? lijst.map(b=>`<div class="bestelling"><strong>Bestelling ${esc(b.nr)}</strong> · ${new Date(b.datum).toLocaleDateString('nl-NL')}<br>${b.regels.map(x=>`${x.n}× ${esc(x.naam)}`).join(', ')}<br><strong>${eur(b.totaal)}</strong> · <a href="#/herroepen?nr=${encodeURIComponent(b.nr)}">Overeenkomst herroepen</a></div>`).join('')
+    : '<div class="leeg"><p>Je hebt nog niets besteld.</p><a class="btn small" href="#/producten">Naar de manden</a></div>';
+}
+const tijdTekst = iso => new Date(iso).toLocaleString('nl-NL',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Amsterdam'});
+
 /* ---------- router ---------- */
+let klaar = false;
 function router(){
+  if(!klaar) return;
   const [pad,qs=''] = location.hash.replace(/^#\/?/,'').split('?'), [naam,arg] = pad.split('/');
-  const html = (PAGINAS[naam]||(naam===''?PAGINAS['']:PAGINAS.fout))(arg,new URLSearchParams(qs));
+  const html = (Object.hasOwn(PAGINAS,naam)?PAGINAS[naam]:PAGINAS.fout)(arg,new URLSearchParams(qs));
   if(html==='') return;
   $('#app').innerHTML = html;
   document.querySelectorAll('.top nav a').forEach(a=>a.classList.toggle('on',a.dataset.nav.split(',').includes(naam)));
   const h1=$('h1'); document.title = (naam&&h1?h1.textContent+' – ':'')+'Betermand.nl';
   updateKop();
+  $('.top').classList.remove('open'); $('#menuKnop').setAttribute('aria-expanded','false');
+  if(naam==='profiel') laadBestellingen();
   if(anker){ const el=document.getElementById(anker); anker=null; if(el){ el.scrollIntoView(); return; } }
   window.scrollTo(0,0);
 }
 addEventListener('hashchange',router);
 
 /* ---------- klikken en filters ---------- */
-document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-add],[data-qty],[data-del],[data-checkout],[data-logout],[data-go],[data-goto],[data-reset],[data-herroep]');
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-add],[data-qty],[data-del],[data-checkout],[data-logout],[data-go],[data-goto],[data-reset],[data-herroep],[data-menu],[data-delacc],[data-delacc2]');
   if(!t) return;
   const d=t.dataset;
-  if('herroep' in d){
-    const lst=load('bm_herroepingen',[]), tijd=new Date().toLocaleString('nl-NL',{dateStyle:'long',timeStyle:'short'});
-    lst.push({...H,tijd}); save('bm_herroepingen',lst);
-    $('#bevestig').innerHTML=`<h3>Je herroeping is ontvangen</h3><p>Ontvangen op ${tijd}. Een bevestiging met deze datum en tijd sturen we naar ${esc(H.email)}.</p><p>Stuur de mand binnen 14 dagen terug naar ${BEDRIJF.adres}. Vermeld je bestelnummer ${esc(H.nr)}.</p>`;
+  if('menu' in d){ const open=$('.top').classList.toggle('open'); t.setAttribute('aria-expanded',open); }
+  else if('delacc' in d){ $('#delbox').innerHTML='<p><strong>Weet je het zeker?</strong> Je account wordt verwijderd. Bestelgegevens die wij wettelijk moeten bewaren (administratie) blijven zonder koppeling aan je account bewaard.</p><div class="actions"><button class="btn" data-delacc2>Ja, verwijder mijn account</button><a class="btn ghost" href="#/profiel" style="color:var(--head)">Annuleren</a></div>'; }
+  else if('delacc2' in d){
+    const r=await api('/ik','DELETE'); if(!r.ok) return toast(r.data.fout||'Verwijderen is niet gelukt');
+    gebruiker=null; mand={}; save('bm_mand',mand); toast('Je account is verwijderd'); location.hash='#/'; updateKop();
+  }
+  else if('herroep' in d){
+    t.disabled=true; const r=await api('/herroepen','POST',H);
+    if(!r.ok){ t.disabled=false; return toast(r.data.fout||'Herroepen is niet gelukt'); }
+    $('#bevestig').innerHTML=`<h3>Je herroeping is ontvangen</h3><p>Ontvangen op ${tijdTekst(r.data.tijd)}. Een bevestiging met deze datum en tijd sturen we naar ${esc(H.email)}.</p><p>Stuur de mand binnen 14 dagen terug naar ${BEDRIJF.adres}. Vermeld je bestelnummer ${esc(H.nr)}.</p>`;
   }
   else if(d.go){ const el=document.getElementById(d.go); if(el) el.scrollIntoView({behavior:'smooth'}); }
   else if(d.goto){ e.preventDefault(); anker=d.goto; if(location.hash==='#/about') router(); else location.hash='#/about'; }
   else if('reset' in d){ Object.assign(F,{q:'',stof:'',maat:'',sort:'naam'}); router(); }
   else if(d.add){
     const p=vind(+d.add);
-    if((mand[p.id]||0)>=rest(p)) return toast('Meer dan er nog zijn kan niet: elke mand is bijzonder.');
+    if(rest(p)<1) return toast('Deze mand is uitverkocht.');
+    if(aantal()>=MAX_TOTAAL) return toast('Je kunt maximaal '+MAX_TOTAAL+' manden per bestelling kopen.');
+    if((mand[p.id]||0)>=maxVoor(p)) return toast('Meer van deze mand kan niet: maximaal '+maxVoor(p)+' per bestelling of tot de voorraad op is.');
     mand[p.id]=(mand[p.id]||0)+1; save('bm_mand',mand); updateKop(); toast(p.naam+' zit in je mand');
   } else if(d.qty){
     const p=vind(+d.qty), nw=(mand[p.id]||0)+(+d.d);
-    if(nw>rest(p)) return; if(nw<1) delete mand[p.id]; else mand[p.id]=nw;
+    if(nw>maxVoor(p)||(+d.d>0&&aantal()>=MAX_TOTAAL)) return toast('Dit is het maximum voor deze bestelling.');
+    if(nw<1) delete mand[p.id]; else mand[p.id]=nw;
     save('bm_mand',mand); router();
   } else if(d.del){ delete mand[d.del]; save('bm_mand',mand); router(); }
   else if('checkout' in d){
     const u=huidige(); if(!u){ toast('Log eerst in om af te rekenen'); location.hash='#/login'; return; }
     if(!$('#akkoord').checked) return toast('Ga akkoord met de algemene voorwaarden om te bestellen');
     if(!u.adres){ toast('Vul eerst je bezorgadres in'); location.hash='#/profiel'; return; }
-    const regels=Object.entries(mand).map(([id,n])=>({naam:vind(+id).naam,n,prijs:vind(+id).prijs}));
-    u.bestellingen.push({nr:'BM-'+Date.now().toString().slice(-6),datum:new Date().toLocaleDateString('nl-NL'),regels,totaal:regels.reduce((s,r)=>s+r.n*r.prijs,0)});
-    Object.entries(mand).forEach(([id,n])=>{ verkocht[id]=(verkocht[id]||0)+n; });
-    save('bm_users',gebruikers); save('bm_verkocht',verkocht); mand={}; save('bm_mand',mand);
-    toast('Bedankt! Je bestelling is geplaatst'); location.hash='#/profiel';
-  } else if('logout' in d){ sessie=null; save('bm_sessie',null); toast('Je bent uitgelogd'); location.hash='#/'; updateKop(); }
+    t.disabled=true;
+    const r=await api('/bestellen','POST',{regels:Object.entries(mand).map(([id,n])=>({id:+id,n}))});
+    t.disabled=false;
+    if(!r.ok){ await laadProducten(); schoonMand(); toast(r.data.fout||'Bestellen is niet gelukt'); router(); return; }
+    mand={}; save('bm_mand',mand); await laadProducten();
+    toast('Bedankt! Je bestelling is geplaatst'); location.hash='#/profiel'; updateKop();
+  } else if('logout' in d){ await api('/uitloggen','POST'); gebruiker=null; toast('Je bent uitgelogd'); location.hash='#/'; updateKop(); }
 });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ $('.top').classList.remove('open'); $('#menuKnop').setAttribute('aria-expanded','false'); } });
 document.addEventListener('change',e=>{
   if(!e.target.closest('#filters')) return;
   F[e.target.name]=e.target.value; $('#lijst').innerHTML=lijst();
@@ -333,30 +371,40 @@ document.addEventListener('submit',async e=>{
   e.preventDefault();
   const f=e.target, d=Object.fromEntries(new FormData(f)), fout=m=>{ $('#fout').textContent=m; };
   const mailOk=/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((d.email||'').trim());
+  const knop=f.querySelector('button[type=submit]'); const bezig=b=>{ if(knop) knop.disabled=b; };
   if(f.id==='zoek'){ F.q=(d.q||'').trim(); f.reset(); location.hash==='#/producten'?router():location.hash='#/producten'; }
-  else if(f.id==='herroepForm'){
+  else if(f.id==='contactForm'){
+    if(!d.naam.trim()||!mailOk||!d.bericht.trim()) return fout('Vul je naam, een geldig e-mailadres en een bericht in.');
+    bezig(true); const r=await api('/contact','POST',d); bezig(false);
+    if(!r.ok) return fout(r.data.fout||'Versturen is niet gelukt.');
+    f.outerHTML=`<div class="leeg"><h3>Bedankt, ${esc(d.naam.split(' ')[0])}!</h3><p>We hebben je bericht ontvangen en reageren binnen twee werkdagen op ${esc(d.email)}.</p></div>`;
+  } else if(f.id==='herroepForm'){
     if(!d.naam.trim()||!mailOk||!/^BM-\d{6}$/i.test(d.nr.trim())) return fout('Vul je naam, een geldig e-mailadres en je bestelnummer (BM-123456) in.');
     H={naam:d.naam.trim(),email:d.email.trim(),nr:d.nr.trim().toUpperCase()};
     f.outerHTML=`<div class="leeg" id="bevestig"><h3>Controleer en bevestig</h3><p>${esc(H.naam)} · ${esc(H.email)} · bestelling ${esc(H.nr)}</p><div class="actions"><button class="btn" data-herroep>Bevestig herroeping</button><a class="btn ghost" href="#/herroepen">Wijzig gegevens</a></div></div>`;
-  } else if(f.id==='contactForm'){
-    if(!d.naam.trim()||!mailOk||!d.bericht.trim()) return fout('Vul je naam, een geldig e-mailadres en een bericht in.');
-    f.outerHTML=`<div class="leeg"><h3>Bedankt, ${esc(d.naam.split(' ')[0])}!</h3><p>We hebben je bericht ontvangen en reageren binnen twee werkdagen op ${esc(d.email)}.</p></div>`;
   } else if(f.id==='regForm'){
     if(!d.naam.trim()) return fout('Vul je naam in.'); if(!mailOk) return fout('Vul een geldig e-mailadres in.');
-    if(d.pw.length<6) return fout('Kies een wachtwoord van minimaal 6 tekens.');
-    const email=d.email.trim().toLowerCase();
-    if(gebruikers.some(u=>u.email===email)) return fout('Dit e-mailadres heeft al een account. Log in.');
-    gebruikers.push({naam:d.naam.trim(),email,hash:await sha(d.pw),bestellingen:[]});
-    save('bm_users',gebruikers); sessie=email; save('bm_sessie',sessie); toast('Welkom bij Betermand!'); location.hash='#/profiel';
+    if(d.pw.length<8) return fout('Kies een wachtwoord van minimaal 8 tekens.');
+    bezig(true); const r=await api('/registreren','POST',{naam:d.naam,email:d.email,pw:d.pw}); bezig(false);
+    if(!r.ok) return fout(r.data.fout||'Account maken is niet gelukt.');
+    gebruiker=r.data.gebruiker; toast('Welkom bij Betermand!'); location.hash='#/profiel';
   } else if(f.id==='loginForm'){
-    const u=gebruikers.find(x=>x.email===(d.email||'').trim().toLowerCase());
-    if(!u||u.hash!==await sha(d.pw)) return fout('E-mailadres of wachtwoord klopt niet.');
-    sessie=u.email; save('bm_sessie',sessie); toast('Welkom terug, '+u.naam.split(' ')[0]); location.hash='#/profiel';
+    bezig(true); const r=await api('/inloggen','POST',{email:d.email,pw:d.pw}); bezig(false);
+    if(!r.ok) return fout(r.data.fout||'Inloggen is niet gelukt.');
+    gebruiker=r.data.gebruiker; toast('Welkom terug, '+gebruiker.naam.split(' ')[0]); location.hash='#/profiel';
   } else if(f.id==='profForm'){
     if(!d.naam.trim()) return fout('Vul je naam in.');
-    huidige().naam=d.naam.trim(); huidige().adres=(d.adres||'').trim(); save('bm_users',gebruikers); toast('Gegevens opgeslagen'); router();
+    bezig(true); const r=await api('/ik','PATCH',{naam:d.naam,adres:d.adres||''}); bezig(false);
+    if(!r.ok) return fout(r.data.fout||'Opslaan is niet gelukt.');
+    gebruiker=r.data.gebruiker; toast('Gegevens opgeslagen'); router();
   }
 });
 
-const bg=$('#bedrijf'); if(bg) bg.textContent=`${BEDRIJF.naam} · KvK ${BEDRIJF.kvk} · btw ${BEDRIJF.btw} · ${BEDRIJF.adres} · ${BEDRIJF.tel} · ${BEDRIJF.mail}`;
-router();
+/* ---------- start ---------- */
+(async () => {
+  const bg=$('#bedrijf'); if(bg) bg.textContent=`${BEDRIJF.naam} · KvK ${BEDRIJF.kvk} · btw ${BEDRIJF.btw} · ${BEDRIJF.adres} · ${BEDRIJF.tel} · ${BEDRIJF.mail}`;
+  $('#app').innerHTML='<div class="wrap" style="padding-block:3rem"><p>Laden…</p></div>';
+  const [ok] = await Promise.all([laadProducten(),laadGebruiker()]);
+  if(!ok){ $('#app').innerHTML='<div class="wrap" style="padding-block:3rem"><div class="leeg"><h3>De winkel is tijdelijk niet bereikbaar</h3><p>Probeer het over een paar minuten opnieuw, of mail ons via '+BEDRIJF.mail+'.</p></div></div>'; return; }
+  schoonMand(); klaar=true; router();
+})();
