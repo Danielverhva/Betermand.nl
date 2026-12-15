@@ -1,7 +1,17 @@
 'use strict';
-/* Betermand.nl: server. Serveert de website uit /public en biedt de API onder /api.
+/* =====================================================================
+   server.js – Betermand.nl: serveert de website uit /public en biedt de API onder /api.
    Alle regels (voorraad, limieten, unieke e-mail, wachtwoorden) worden HIER afgedwongen.
-   Geheimen staan alleen in omgevingsvariabelen (.env), nooit in de frontend. */
+   Geheimen staan alleen in omgevingsvariabelen (.env), nooit in de frontend.
+
+   Onderdelen: configuratie · database · hulpfuncties · app en beveiliging · routes · starten
+   API:  GET  /api/producten          lijst met prijs en voorraad
+         GET  /api/ik                 de ingelogde gebruiker (of null)
+         POST /api/registreren        account maken        POST /api/inloggen   inloggen
+         POST /api/uitloggen          uitloggen            PATCH/DELETE /api/ik profiel wijzigen/verwijderen
+         POST /api/bestellen          bestelling plaatsen  GET /api/bestellingen eigen bestellingen
+         POST /api/herroepen          herroepen (zonder account)   POST /api/contact  bericht sturen
+   ===================================================================== */
 require('dotenv').config();
 const path = require('path');
 const crypto = require('crypto');
@@ -152,20 +162,23 @@ app.delete('/api/ik', inloggen, h(async (req, res) => {
   res.clearCookie('bm_sessie', cookieOpties); res.json({ ok: true });
 }));
 
-app.post('/api/bestellen', limiet(15, 20), inloggen, h(async (req, res) => {
-  const u = req.gebruiker;
-  if (!u.adres) return res.status(400).json({ fout: 'Vul eerst je bezorgadres in.' });
-  const invoer = req.body.regels;
-  if (!Array.isArray(invoer) || invoer.length < 1 || invoer.length > 20) return res.status(400).json({ fout: 'Je mand is leeg.' });
+// Leest de regels uit het verzoek en geeft een Map {productId: aantal}. Gooit een Fout bij ongeldige invoer.
+function leesRegels(invoer) {
+  if (!Array.isArray(invoer) || invoer.length < 1 || invoer.length > 20) throw new Fout(400, 'Je mand is leeg.');
+  const perMand = `Per mand kun je maximaal ${MAX_REGEL} bestellen.`;
   const regels = new Map(); let totaalAantal = 0;
   for (const r of invoer) {
     const id = r && heelGetal(r.id), n = r && heelGetal(r.n);
-    if (!id || !n || n < 1 || n > MAX_REGEL) return res.status(400).json({ fout: `Per mand kun je maximaal ${MAX_REGEL} bestellen.` });
+    if (!id || !n || n < 1 || n > MAX_REGEL) throw new Fout(400, perMand);
     regels.set(id, (regels.get(id) || 0) + n);
   }
-  for (const n of regels.values()) { if (n > MAX_REGEL) return res.status(400).json({ fout: `Per mand kun je maximaal ${MAX_REGEL} bestellen.` }); totaalAantal += n; }
-  if (totaalAantal > MAX_TOTAAL) return res.status(400).json({ fout: `Je kunt maximaal ${MAX_TOTAAL} manden per bestelling kopen.` });
+  for (const n of regels.values()) { if (n > MAX_REGEL) throw new Fout(400, perMand); totaalAantal += n; }
+  if (totaalAantal > MAX_TOTAAL) throw new Fout(400, `Je kunt maximaal ${MAX_TOTAAL} manden per bestelling kopen.`);
+  return regels;
+}
 
+// Verlaagt de voorraad en slaat de bestelling op in één transactie: lukt iets niet, dan verandert er niets.
+async function plaatsBestelling(klant, regels) {
   const session = client.startSession(); let order;
   try {
     await session.withTransaction(async () => {
@@ -180,10 +193,16 @@ app.post('/api/bestellen', limiet(15, 20), inloggen, h(async (req, res) => {
         totaal += p.prijsCent * n;
       }
       const teller = await db.collection('tellers').findOneAndUpdate({ _id: 'bestelling' }, { $inc: { n: 1 } }, { upsert: true, returnDocument: 'after', session });
-      order = { nr: 'BM-' + (100000 + teller.n), gebruikerId: u._id, klant: { naam: u.naam, email: u.email, adres: u.adres }, regels: lijst, totaalCent: totaal, datum: new Date(), status: 'nieuw' };
+      order = { nr: 'BM-' + (100000 + teller.n), gebruikerId: klant._id, klant: { naam: klant.naam, email: klant.email, adres: klant.adres }, regels: lijst, totaalCent: totaal, datum: new Date(), status: 'nieuw' };
       await db.collection('bestellingen').insertOne(order, { session });
     });
   } finally { await session.endSession(); }
+  return order;
+}
+
+app.post('/api/bestellen', limiet(15, 20), inloggen, h(async (req, res) => {
+  if (!req.gebruiker.adres) throw new Fout(400, 'Vul eerst je bezorgadres in.');
+  const order = await plaatsBestelling(req.gebruiker, leesRegels(req.body.regels));
   res.status(201).json({ nr: order.nr });
 }));
 

@@ -1,3 +1,9 @@
+/* =====================================================================
+   style.css – de vormgeving van Betermand.nl
+   Kleuren en lettertypen staan bovenaan in :root; de donkere modus past ze aan.
+   Volgorde: kop · paginakop · blokken · knoppen · hero · producten · tabellen en stappen
+             · formulieren · juridisch · hulpklassen · mobiel (@media onderaan)
+   ===================================================================== */
 :root{--ink:#12474a;--head:#12474a;--acc:#e8962e;--green:#2b7a7e;--bg:#f2f5f3;--paper:#fff;--line:#c5d3ce;--mute:#4a6769;--text:#16282a;
  --logo-ink:#12474a;--logo-bg:#eaf1ee;--navbg:#12474a;--err:#b3261e;
  --kop:"Bricolage Grotesque","Trebuchet MS",sans-serif;--tekst:"Figtree","Segoe UI",Arial,sans-serif}
@@ -166,6 +172,15 @@ textarea{min-height:130px;resize:vertical}
 .foot .rij+.rij{margin-top:2rem;padding-top:1.2rem;border-top:1px solid rgba(255,255,255,.15);display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem 2rem}
 .foot .klein{font-size:.85rem;color:#9fb8bb;margin:0;max-width:none}
 .foot a.herroep{margin-top:.5rem;color:var(--acc);font-weight:600}
+
+/* hulpklassen (in plaats van losse style="..." in de HTML) */
+.pad{padding-block:2rem}.pad-l{padding-block:2.5rem}.pad-xl{padding-block:3rem}
+.mt{margin-top:1.4rem}.mt-s{margin-top:1rem}.mt-m{margin-top:1.5rem}.mt-l{margin-top:2rem}
+.boven{align-items:start}
+.btn.ghost.donker{color:var(--head)}
+.akkoord{display:flex;gap:.6rem;align-items:center;font-weight:400}
+.akkoord input{width:1.2rem;height:1.2rem}
+.prijs-groot{font-size:2.2rem}
 
 /* mobiel en klein scherm */
 .menuknop,.mob{display:none}
